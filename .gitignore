@@ -2,6 +2,8 @@
 [Bb]in/
 [Oo]bj/
 
+appsettings.Development.json    
+
 ## External packages
 *.nupkg
 **/packages/*
