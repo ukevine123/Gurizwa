@@ -23,17 +23,12 @@
     {
         <MudPaper Elevation="0" Class="pa-4 mb-6 rounded-xl border" Style="border-color: #e0e0e0;">
             <MudGrid Spacing="2">
-                <MudItem xs="12" sm="4">
-                    <MudTextField @bind-Value="_filterName" Label="Account Name" Variant="Variant.Outlined" Margin="Margin.Dense"
-                                  Clearable="true" Immediate="true"
-                                  AdornmentIcon="@Icons.Material.Filled.Badge" Adornment="Adornment.Start"/>
-                </MudItem>
-                <MudItem xs="12" sm="4">
+                <MudItem xs="12" sm="6">
                     <MudTextField @bind-Value="_filterNumber" Label="Account Number" Variant="Variant.Outlined" Margin="Margin.Dense"
                                   Clearable="true" Immediate="true"
                                   AdornmentIcon="@Icons.Material.Filled.Numbers" Adornment="Adornment.Start"/>
                 </MudItem>
-                <MudItem xs="12" sm="4">
+                <MudItem xs="12" sm="6">
                     <MudSelect T="string" @bind-Value="_selectedType" Label="Account Type" 
                                Variant="Variant.Outlined" Margin="Margin.Dense" AnchorOrigin="Origin.BottomCenter" Clearable="false">
                         <MudSelectItem Value="@("All")">All</MudSelectItem>
@@ -106,7 +101,6 @@
                  
                 </CellTemplate>
             </TemplateColumn>
-            <PropertyColumn Property="x => x.Name" Title="Name" />
             <PropertyColumn Property="x => x.Provider" Title="Provider" />
             <PropertyColumn Property="x => x.AccountType.AccountTypeName" Title="Account type" />
              <PropertyColumn Property="x => x.AccountNumber" Title="Account number" />
@@ -123,13 +117,10 @@
 
 @code {
      private bool _showFilters = false;
-     private string _filterName = "";
      private string _filterNumber = "";
      private string _selectedType = "All";
 
      private IEnumerable<Account> FilteredAccounts => _accounts
-         .Where(x => string.IsNullOrWhiteSpace(_filterName) || 
-                     (x.Name != null && x.Name.Contains(_filterName, StringComparison.OrdinalIgnoreCase)))
          .Where(x => string.IsNullOrWhiteSpace(_filterNumber) ||
                      (x.AccountNumber != null && x.AccountNumber.Contains(_filterNumber, StringComparison.OrdinalIgnoreCase)))
          .Where(x => _selectedType == "All" || (x.AccountType != null && x.AccountType.AccountTypeName == _selectedType));

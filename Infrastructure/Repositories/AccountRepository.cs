@@ -81,9 +81,21 @@ namespace Infrastructure.Repositories
             }
 
             // await using var dbContext = await _dbContextFactory.CreateDbContextAsync();
+            // Name is not entered by users; it labels the account in dropdowns and reports.
+            var label = string.Join(" - ", new[] { AccountDTO.Provider, AccountDTO.AccountNumber }
+                .Where(part => !string.IsNullOrWhiteSpace(part))
+                .Select(part => part.Trim()));
+            if (label.Length == 0)
+            {
+                label = await dbContext.AccountTypes
+                    .Where(t => t.Id == AccountDTO.AccountTypeId)
+                    .Select(t => t.AccountTypeName)
+                    .FirstOrDefaultAsync() ?? "Account";
+            }
+
             Account Account = new()
             {
-                Name = AccountDTO.Name,
+                Name = label,
                 Provider = AccountDTO.Provider,
                 AccountTypeId = AccountDTO.AccountTypeId,
                 PersonId = user.PersonId,
