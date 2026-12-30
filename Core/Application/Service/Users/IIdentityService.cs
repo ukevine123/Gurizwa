@@ -33,9 +33,14 @@ namespace Application.Services.Users
             return await _identity.ResetPasswordToTemporaryAsync(userId);
         }
 
-        public async Task CompletePasswordResetAsync(string email, string newPassword)
+        public async Task RequestPasswordResetAsync(string email)
         {
-            await _identity.CompletePasswordResetAsync(email, newPassword);
+            await _identity.RequestPasswordResetAsync(email);
+        }
+
+        public async Task ResetPasswordAsync(ResetPasswordDTO dto)
+        {
+            await _identity.ResetPasswordAsync(dto);
         }
 
         public async Task RegisterUser(RegisterUserDTO dto)

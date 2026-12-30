@@ -64,6 +64,11 @@ builder.Services.AddIdentity<User, IdentityRole<int>>(options => {
 .AddDefaultTokenProviders()
 .AddClaimsPrincipalFactory<CustomUserClaimsPrincipalFactory>();
 
+// Password reset links expire after 1 hour (the default is 1 day)
+builder.Services.Configure<DataProtectionTokenProviderOptions>(options =>
+    options.TokenLifespan = TimeSpan.FromHours(1));
+builder.Services.AddMemoryCache();
+
 // Core Services
 builder.Services.AddScoped<UserContext>();
 builder.Services.AddMudServices(config =>
@@ -142,7 +147,8 @@ using (var scope = app.Services.CreateScope())
     var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
     var userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>();
     var devEmail = "guriza291@gmail.com";
-    if (await userManager.FindByEmailAsync(devEmail) == null)
+    var superAdmin = await userManager.FindByEmailAsync(devEmail);
+    if (superAdmin == null)
     {
         var person = new Domain.Entities.Person
         {
@@ -164,12 +170,29 @@ using (var scope = app.Services.CreateScope())
             FirstName = "Super", 
             LastName = "Admin",
             EmailConfirmed = true,
+            IsApproved = true,
             PersonId = person.Id,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow
         };
-        // Using a temporary password that satisfies default requirements (requires digit, uppercase, etc.)
-        await userManager.CreateAsync(user, "12345678"); 
+        // Created without a password: the owner sets one through "Forgot Your Password?" on the login page.
+        var result = await userManager.CreateAsync(user);
+        if (!result.Succeeded)
+            throw new InvalidOperationException($"Could not create the super admin: {string.Join("; ", result.Errors.Select(e => e.Description))}");
+    }
+    else
+    {
+        // Repair accounts created by earlier versions, which were left unapproved and shared a known default password.
+        var usesOldDefault = !superAdmin.RequiresPasswordReset && await userManager.CheckPasswordAsync(superAdmin, "12345678");
+        if (!superAdmin.IsApproved || usesOldDefault)
+        {
+            superAdmin.IsApproved = true;
+            superAdmin.RequiresPasswordReset |= usesOldDefault;
+            superAdmin.UpdatedAt = DateTime.UtcNow;
+            var result = await userManager.UpdateAsync(superAdmin);
+            if (!result.Succeeded)
+                app.Logger.LogError("Could not repair the super admin account: {Errors}", string.Join("; ", result.Errors.Select(e => e.Description)));
+        }
     }
 }
 

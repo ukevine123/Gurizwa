@@ -1,8 +1,14 @@
+using System.Net;
+using System.Text;
 using Application.DTO;
 using Application.Interfaces;
 using Infrastructure.Data;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 // using Domain.ValueObjects;
 
 using Domain.Entities;
@@ -16,17 +22,29 @@ namespace Infrastructure.Identity
         private readonly UserManager<User> _userManager;
         private readonly SignInManager<User> _signInManager;
         private readonly RoleManager<IdentityRole<int>> _roleManager;
+        private readonly IEmailService _emailService;
+        private readonly IConfiguration _configuration;
+        private readonly IMemoryCache _cache;
+        private readonly ILogger<IdentityRepository> _logger;
 
         public IdentityRepository(
             ApplicationDbContext context,
             UserManager<User> userManager, 
             SignInManager<User> signInManager, 
-            RoleManager<IdentityRole<int>> roleManager)
+            RoleManager<IdentityRole<int>> roleManager,
+            IEmailService emailService,
+            IConfiguration configuration,
+            IMemoryCache cache,
+            ILogger<IdentityRepository> logger)
         {
             _dbContext = context;
             _userManager = userManager;
             _signInManager = signInManager;
             _roleManager = roleManager;
+            _emailService = emailService;
+            _configuration = configuration;
+            _cache = cache;
+            _logger = logger;
         }
 
         public async Task<bool> LoginAsync(LoginDTO dto)
@@ -45,7 +63,7 @@ namespace Infrastructure.Identity
                     if (user.TemporaryPasswordExpiryTime.HasValue && DateTime.UtcNow > user.TemporaryPasswordExpiryTime.Value)
                     {
                         Console.WriteLine($"[Login] Temporary password expired for: {dto.Email}");
-                        throw new InvalidOperationException("Temporary password expired. Please contact the administrator for a new one.");
+                        throw new InvalidOperationException("Temporary password expired. Use \"Forgot Your Password?\" to set a new one.");
                     }
                 }
 
@@ -55,6 +73,13 @@ namespace Infrastructure.Identity
                     dto.RememberMe,
                     lockoutOnFailure: true
                 );
+
+                // EmailConfirmed doubles as the active flag (see SetSubUserStatusAsync).
+                if (result.Succeeded && !user.EmailConfirmed)
+                {
+                    await _signInManager.SignOutAsync();
+                    throw new InvalidOperationException("Your account has been deactivated. Please contact your manager.");
+                }
 
                 if (result.Succeeded && !user.IsApproved)
                 {
@@ -66,7 +91,8 @@ namespace Infrastructure.Identity
                 {
                     // If login is successful but they need to reset password, sign them out and throw exception
                     await _signInManager.SignOutAsync();
-                    throw new InvalidOperationException("REQUIRES_PASSWORD_RESET");
+                    var token = EncodeToken(await _userManager.GeneratePasswordResetTokenAsync(user));
+                    throw new PasswordResetRequiredException(user.Email ?? dto.Email, token);
                 }
 
                 Console.WriteLine($"[Login] Result for {dto.Email}: {result.Succeeded}");
@@ -120,40 +146,89 @@ namespace Infrastructure.Identity
             }
         }
 
-        public async Task CompletePasswordResetAsync(string email, string newPassword)
+        public async Task RequestPasswordResetAsync(string email)
+        {
+            var user = await _userManager.FindByEmailAsync(email.Trim());
+
+            // Never tell the caller whether the account exists. EmailConfirmed is false for deactivated agents.
+            if (user?.Email == null || !user.EmailConfirmed)
+            {
+                _logger.LogInformation("[PasswordReset] Request ignored: no active account for that email.");
+                return;
+            }
+
+            // At most one email per account per minute, so the form can't be used to flood an inbox.
+            var cooldownKey = $"password-reset:{user.Id}";
+            if (_cache.TryGetValue(cooldownKey, out _))
+                return;
+            _cache.Set(cooldownKey, true, TimeSpan.FromMinutes(1));
+
+            var token = EncodeToken(await _userManager.GeneratePasswordResetTokenAsync(user));
+            var appUrl = (_configuration["AppUrl"] ?? "http://localhost:5005").TrimEnd('/');
+            var link = $"{appUrl}/account/reset-password?email={Uri.EscapeDataString(user.Email)}&token={token}";
+            var body = $"<h3>Reset your password</h3><p>We received a request to reset the password for your Guriza account.</p><p><a href=\"{WebUtility.HtmlEncode(link)}\">Choose a new password</a></p><p>This link works once and expires in 1 hour. If you did not ask for this, ignore this email and your password will stay the same.</p>";
+
+            // Sent in the background: waiting for SMTP would make existing accounts respond noticeably slower.
+            // EmailService only depends on singletons, so it is safe to use after this scope ends.
+            var recipient = user.Email;
+            var userId = user.Id;
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await _emailService.SendEmailAsync(recipient, "Reset your Guriza password", body, ccAdmin: false);
+                }
+                catch (Exception ex)
+                {
+                    _cache.Remove(cooldownKey);
+                    _logger.LogError(ex, "[PasswordReset] Could not send the reset email for user {UserId}", userId);
+                }
+            });
+        }
+
+        public async Task ResetPasswordAsync(ResetPasswordDTO dto)
+        {
+            const string invalidLink = "This reset link is invalid or has expired. Please request a new one.";
+
+            var user = await _userManager.FindByEmailAsync(dto.Email);
+            var token = DecodeToken(dto.Token);
+            if (user == null || token == null || !user.EmailConfirmed)
+                throw new InvalidOperationException(invalidLink);
+
+            // Saved together with the new password by ResetPasswordAsync.
+            user.RequiresPasswordReset = false;
+            user.TemporaryPasswordExpiryTime = null;
+            user.LockoutEnd = null;
+            user.AccessFailedCount = 0;
+            user.UpdatedAt = DateTime.UtcNow;
+
+            // Also changes the security stamp, which makes the link single-use and signs out other sessions.
+            var result = await _userManager.ResetPasswordAsync(user, token, dto.Password);
+            if (!result.Succeeded)
+            {
+                // Discard the changes above so a later save in this scope can't persist them.
+                await _dbContext.Entry(user).ReloadAsync();
+
+                if (result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.InvalidToken)))
+                    throw new InvalidOperationException(invalidLink);
+                throw new InvalidOperationException(string.Join(" ", result.Errors.Select(e => e.Description)));
+            }
+
+            _logger.LogInformation("[PasswordReset] Password changed for user {UserId}", user.Id);
+        }
+
+        private static string EncodeToken(string token) =>
+            WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token));
+
+        private static string? DecodeToken(string token)
         {
             try
             {
-                var user = await _userManager.FindByEmailAsync(email);
-                if (user == null)
-                    throw new InvalidOperationException("User not found.");
-
-                var resetToken = await _userManager.GeneratePasswordResetTokenAsync(user);
-                var result = await _userManager.ResetPasswordAsync(user, resetToken, newPassword);
-
-                if (!result.Succeeded)
-                {
-                    var errors = string.Join("; ", result.Errors.Select(e => e.Description));
-                    throw new InvalidOperationException($"Failed to change password: {errors}");
-                }
-
-                user.RequiresPasswordReset = false;
-                user.TemporaryPasswordExpiryTime = null;
-                user.UpdatedAt = DateTime.UtcNow;
-
-                var updateResult = await _userManager.UpdateAsync(user);
-                 if (!updateResult.Succeeded)
-                {
-                     var errors = string.Join("; ", updateResult.Errors.Select(e => e.Description));
-                     throw new InvalidOperationException($"Failed to clear user reset flags: {errors}");
-                }
-
-                Console.WriteLine($"[CompletePasswordReset] Password for user {email} changed successfully.");
+                return Encoding.UTF8.GetString(WebEncoders.Base64UrlDecode(token));
             }
-            catch (Exception ex)
+            catch (FormatException)
             {
-                Console.WriteLine($"[CompletePasswordReset] Error: {ex.Message}");
-                throw;
+                return null;
             }
         }
 
@@ -607,21 +682,13 @@ namespace Infrastructure.Identity
         {
             try
             {
-                Console.WriteLine($"[SetupTenantUser] Setting up account/resetting password for: {dto.Email}");
+                Console.WriteLine($"[SetupTenantUser] Setting up account for: {dto.Email}");
 
                 var existingUser = await _userManager.FindByEmailAsync(dto.Email);
                 if (existingUser != null)
                 {
-                    if (existingUser.RequiresPasswordReset)
-                    {
-                        // Handle the forced password reset flow
-                        await CompletePasswordResetAsync(dto.Email, dto.Password);
-                        return;
-                    }
-                    else
-                    {
-                        throw new InvalidOperationException($"An account for '{dto.Email}' has already been set up and does not require a password reset.");
-                    }
+                    // Existing accounts must prove ownership through the emailed link or a temporary password.
+                    throw new InvalidOperationException("This account has already been set up. Use \"Forgot Your Password?\" on the login page if you can't sign in.");
                 }
 
                 var tenant = await _dbContext.Tenants.FirstOrDefaultAsync(t => t.Email == dto.Email);
@@ -819,6 +886,11 @@ namespace Infrastructure.Identity
                 user.EmailConfirmed = isActive;
                 user.UpdatedAt      = DateTime.UtcNow;
                 await _userManager.UpdateAsync(user);
+
+                // Invalidate existing sessions as well as future logins.
+                if (!isActive)
+                    await _userManager.UpdateSecurityStampAsync(user);
+
                 Console.WriteLine($"[SetSubUserStatus] Agent {subUserId} set to active={isActive}");
             }
             catch (Exception ex)

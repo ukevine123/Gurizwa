@@ -12,7 +12,8 @@ namespace Application.Services.Users
             Task LogoutAsync();
             Task ApproveUserAsync(int userId);
             Task<string> ResetPasswordToTemporaryAsync(int userId);
-            Task CompletePasswordResetAsync(string email, string newPassword);
+            Task RequestPasswordResetAsync(string email);
+            Task ResetPasswordAsync(ResetPasswordDTO dto);
             Task RegisterSubUser(RegisterUserDTO dto, int parentPersonId);
             Task<List<UserDetailDTO>> GetSubUsers(int parentPersonId);
     Task CreateSubUserAsync(CreateSubUserDTO dto, int parentUserId);

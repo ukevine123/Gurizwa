@@ -136,6 +136,29 @@ namespace Application.DTO
         public string Password { get; set; } = string.Empty;
     }
 
+    public class ForgotPasswordDTO
+    {
+        [Required(ErrorMessage = "Email is required.")]
+        [EmailAddress(ErrorMessage = "Invalid email address.")]
+        public string Email { get; set; } = string.Empty;
+    }
+
+    public class ResetPasswordDTO
+    {
+        public string Email { get; set; } = string.Empty;
+
+        // Base64Url-encoded Identity password reset token.
+        public string Token { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Password is required.")]
+        [RegularExpression(@"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z\d]).{8,}$", ErrorMessage = "Password must be at least 8 characters and contain an uppercase letter, a lowercase letter, a number and a special character.")]
+        public string Password { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Confirm Password is required.")]
+        [Compare(nameof(Password), ErrorMessage = "The password and confirmation password do not match.")]
+        public string ConfirmPassword { get; set; } = string.Empty;
+    }
+
     public class SetupTenantUserDTO
     {
         [Required(ErrorMessage = "Email is required.")]

@@ -51,3 +51,6 @@ Releases/
 dotnet-install.*
 fix_datepickers.*
 resolve_conflicts.ps1
+
+## Locally saved test emails (may contain password reset links)
+Web/sent-emails/

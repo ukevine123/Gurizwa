@@ -1,4 +1,5 @@
 using Application.DTO;
+using Application.Interfaces;
 using Application.Services.Users;
 // using Application.Services.Users;
 using Microsoft.AspNetCore.Mvc;
@@ -41,9 +42,9 @@ namespace Web.Controllers
                     : $"/account/login?error=Invalid+email+or+password&returnUrl={Uri.EscapeDataString(returnUrl)}";
                 return Redirect(errorUrl);
             }
-            catch (InvalidOperationException ex) when (ex.Message == "REQUIRES_PASSWORD_RESET")
+            catch (PasswordResetRequiredException ex)
             {
-                return Redirect($"/account/setup?Email={Uri.EscapeDataString(email)}");
+                return Redirect($"/account/reset-password?email={Uri.EscapeDataString(ex.Email)}&token={ex.Token}");
             }
             catch (Exception ex)
             {

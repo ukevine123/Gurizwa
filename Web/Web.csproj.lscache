@@ -247,6 +247,7 @@ Components/
   EditUserDialog.razor
   Error.razor
   Expenses.razor
+  ForgotPassword.razor
   Guarantors.razor
   GuarantorTypeDialog.razor
   Home.razor
@@ -283,6 +284,7 @@ Components/
   RequiredDocumentDialog.razor
   RequirementDialog.razor
   RescheduleDialog.razor
+  ResetPassword.razor
   RoleManagementDialog.razor
   Settings.razor
   SetupAccount.razor

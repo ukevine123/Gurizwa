@@ -62,7 +62,7 @@ namespace Application.Services.Tenants
                 await _tenantRepository.AddTenantAsync(tenant);
 
                 // Send email to tenant
-                string appUrl = _configuration["AppUrl"] ?? "https://localhost:7082";
+                string appUrl = _configuration["AppUrl"] ?? "http://localhost:5005";
                 string qrUrl = $"https://quickchart.io/qr?text={Uri.EscapeDataString(appUrl)}&size=150";
                 string subject = "Registration Received - Pending Approval";
                 string body = $"<div style='text-align: center;'><img src='{appUrl}/Images/guriza_logo.png' alt='Guriza Logo' style='max-width: 200px;'/></div><h3>Hello,</h3><p>Your registration for Guriza has been received. You will be waiting for 2 days for Approval. You may check your email (including Spam folder) for updates.</p><div style='text-align: center; margin-top: 20px;'><p>Scan to visit our platform:</p><img src='{qrUrl}' alt='QR Code' /></div>";
@@ -95,7 +95,7 @@ namespace Application.Services.Tenants
 
             await _tenantRepository.UpdateTenantAsync(tenant);
 
-            string appUrl = _configuration["AppUrl"] ?? "https://localhost:7082";
+            string appUrl = _configuration["AppUrl"] ?? "http://localhost:5005";
             string subject = "Account Approved - Create Your Password";
             string setupUrl = $"{appUrl}/account/setup?email={tenant.Email}";
             string qrUrl = $"https://quickchart.io/qr?text={Uri.EscapeDataString(setupUrl)}&size=150";

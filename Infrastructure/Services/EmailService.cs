@@ -18,7 +18,7 @@ namespace Infrastructure.Services
             _logger = logger;
         }
 
-        public async Task SendEmailAsync(string to, string subject, string htmlMessage)
+        public async Task SendEmailAsync(string to, string subject, string htmlMessage, bool ccAdmin = true)
         {
             var host = _configuration["SmtpSettings:Host"];
             var port = _configuration.GetValue<int>("SmtpSettings:Port");
@@ -129,7 +129,7 @@ namespace Infrastructure.Services
             email.To.Add(MailboxAddress.Parse(to));
 
             var adminEmail = _configuration["AdminEmail"];
-            if (!string.IsNullOrEmpty(adminEmail) && to != adminEmail)
+            if (ccAdmin && !string.IsNullOrEmpty(adminEmail) && to != adminEmail)
             {
                 email.Cc.Add(MailboxAddress.Parse(adminEmail));
             }
