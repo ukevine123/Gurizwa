@@ -17,6 +17,11 @@ namespace Application.DTO
         public string Description { get; set; }
         public string ValuerName { get; set; }
         public DateTime? ValuationDate { get; set; }
+
+        // Carte Jaune or Land Title, depending on the asset type
+        public byte[]? OwnershipDocument { get; set; }
+        public byte[]? AssetImage { get; set; }
+        public byte[]? ValuationDocument { get; set; }
     }
 
       public class CollateralUpdateDTO{

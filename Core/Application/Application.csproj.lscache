@@ -69,6 +69,7 @@ DTO/
  BorrowerTypeDTO.cs
  ChangePasswordDTO.cs
  CollateralDTO.cs
+ CollateralRules.cs
  DisbursementDTO.cs
  ExpenseDTO.cs
  GuarantorDTO.cs

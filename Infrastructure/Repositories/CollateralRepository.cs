@@ -53,6 +53,12 @@ namespace Infrastructure.Repositories
                 throw new Exception("User not authenticated");
             }
 
+            var problem = CollateralRules.Validate(collateralDTO);
+            if (problem != null)
+            {
+                throw new InvalidOperationException(problem);
+            }
+
             using var dbContext = await _contextFactory.CreateDbContextAsync();
 
     // 2. Query 'Users' from the dbContext instance, NOT the factory
@@ -70,18 +76,20 @@ namespace Infrastructure.Repositories
                 throw new Exception("Authenticated user does not have an associated Person record.");
             }
           
-            var loanApplication = await dbContext.LoanApplications.FindAsync(collateralDTO.LoanApplicationId);
+            var loanApplication = await dbContext.LoanApplications.FindAsync(collateralDTO.LoanApplicationId)
+                ?? throw new InvalidOperationException("Please select a valid Loan Application.");
+            var hasLocation = CollateralRules.RequiresLocation(collateralDTO.AssetType);
             var _collateral = new Collateral
             {
                 AssetName = collateralDTO.AssetName,
                 AssetType = collateralDTO.AssetType,
                 LoanApplication = loanApplication,
                 PersonId = user.Person.Id,
-                Province = collateralDTO.Province,
-                District = collateralDTO.District,
-                Sector = collateralDTO.Sector,
-                Cell = collateralDTO.Cell,
-                Village = collateralDTO.Village,
+                Province = hasLocation ? collateralDTO.Province : null,
+                District = hasLocation ? collateralDTO.District : null,
+                Sector = hasLocation ? collateralDTO.Sector : null,
+                Cell = hasLocation ? collateralDTO.Cell : null,
+                Village = hasLocation ? collateralDTO.Village : null,
                 EstimatedValue = collateralDTO.EstimatedValue,
                 IdentificationNumber = collateralDTO.IdentificationNumber,
                 Description = collateralDTO.Description,
@@ -91,6 +99,25 @@ namespace Infrastructure.Repositories
               
             };
             dbContext.Collaterals.Add(_collateral);
+
+            // Saved in the same transaction as the collateral, and listed under the loan's supporting documents.
+            void AddDocument(string? name, byte[]? file)
+            {
+                if (name == null || file == null) return;
+                dbContext.ProvidedDocuments.Add(new ProvidedDocument
+                {
+                    DocumentName = string.IsNullOrWhiteSpace(_collateral.AssetName) ? name : $"{name} - {_collateral.AssetName}",
+                    DocumentFile = file,
+                    LoanApplication = loanApplication,
+                    PersonId = user.Person.Id,
+                    CreatedAt = DateTime.UtcNow,
+                    CreatedBy = _userContext.FullName
+                });
+            }
+            AddDocument(CollateralRules.OwnershipDocumentName(collateralDTO.AssetType), collateralDTO.OwnershipDocument);
+            AddDocument(CollateralRules.AssetImageName, collateralDTO.AssetImage);
+            AddDocument(CollateralRules.ValuationDocumentName, collateralDTO.ValuationDocument);
+
             dbContext.ActivityLogs.Add(ActivityLogFactory.Create(
                 _userContext,
                 "Collateral Added",
@@ -109,16 +136,17 @@ namespace Infrastructure.Repositories
     
             if (_collateral != null)
             {
+                var hasLocation = CollateralRules.RequiresLocation(collateralDTO.AssetType);
                 var oldAssetName = _collateral.AssetName;
                 var oldEstimatedValue = _collateral.EstimatedValue;
 
                 _collateral.AssetName = collateralDTO.AssetName;
                 _collateral.AssetType = collateralDTO.AssetType;
-                _collateral.Province = collateralDTO.Province;
-                _collateral.District = collateralDTO.District;
-                _collateral.Sector = collateralDTO.Sector;
-                _collateral.Cell = collateralDTO.Cell;
-                _collateral.Village = collateralDTO.Village;
+                _collateral.Province = hasLocation ? collateralDTO.Province : null;
+                _collateral.District = hasLocation ? collateralDTO.District : null;
+                _collateral.Sector = hasLocation ? collateralDTO.Sector : null;
+                _collateral.Cell = hasLocation ? collateralDTO.Cell : null;
+                _collateral.Village = hasLocation ? collateralDTO.Village : null;
                 _collateral.EstimatedValue = collateralDTO.EstimatedValue;
                 _collateral.IdentificationNumber = collateralDTO.IdentificationNumber;
                 _collateral.Description = collateralDTO.Description;

@@ -66,7 +66,7 @@
                                   @bind-Value="Model.AssetName" For="@(() => Model.AssetName)" />
                 </MudItem>
                 <MudItem xs="6">
-                    <MudSelect T="string" Label="Asset Type" @bind-Value="Model.AssetType"
+                    <MudSelect T="string" Label="Asset Type" Value="Model.AssetType" ValueChanged="OnAssetTypeChanged"
                                Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true">
                         <MudSelectItem Value="@("Vehicle")">Vehicle</MudSelectItem>
                         <MudSelectItem Value="@("Real Estate")">Real Estate / Land</MudSelectItem>
@@ -86,60 +86,63 @@
                 </MudItem>
 
                 @* 3. LOCATION *@
-                <MudItem xs="6">
-                    <MudSelect T="string" Value="Model.Province" Label="Province" ValueChanged="OnProvinceChanged"
-                               Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense"
-                              >
-                        @foreach (var p in _provinces)
-                        {
-                            <MudSelectItem Value="@p.Name">@p.Name</MudSelectItem>
-                        }
-                    </MudSelect>
-                </MudItem>
-                <MudItem xs="6">
-                    <MudSelect T="string" Value="Model.District" Label="District" ValueChanged="OnDistrictChanged"
-                               Disabled="@(string.IsNullOrEmpty(Model.Province))"
-                               Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense"
-                              >
-                        @foreach (var d in _districts)
-                        {
-                            <MudSelectItem Value="@d.Name">@d.Name</MudSelectItem>
-                        }
-                    </MudSelect>
-                </MudItem>
-                <MudItem xs="6">
-                    <MudSelect T="string" Value="Model.Sector" Label="Sector" ValueChanged="OnSectorChanged"
-                               Disabled="@(string.IsNullOrEmpty(Model.District))"
-                               Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense"
-                              >
-                        @foreach (var s in _sectors)
-                        {
-                            <MudSelectItem Value="@s.Name">@s.Name</MudSelectItem>
-                        }
-                    </MudSelect>
-                </MudItem>
-                <MudItem xs="6">
-                    <MudSelect T="string" Value="Model.Cell" Label="Cell" ValueChanged="OnCellChanged"
-                               Disabled="@(string.IsNullOrEmpty(Model.Sector))"
-                               Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense"
-                              >
-                        @foreach (var c in _cells)
-                        {
-                            <MudSelectItem Value="@c.Name">@c.Name</MudSelectItem>
-                        }
-                    </MudSelect>
-                </MudItem>
-                <MudItem xs="6">
-                    <MudSelect T="string" @bind-Value="Model.Village" Label="Village"
-                               Disabled="@(string.IsNullOrEmpty(Model.Cell))"
-                               Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense"
-                              >
-                        @foreach (var v in _villages)
-                        {
-                            <MudSelectItem Value="@v.Name">@v.Name</MudSelectItem>
-                        }
-                    </MudSelect>
-                </MudItem>
+                @if (CollateralRules.RequiresLocation(Model.AssetType))
+                {
+                    <MudItem xs="6">
+                        <MudSelect T="string" Value="Model.Province" Label="Province" ValueChanged="OnProvinceChanged"
+                                   Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense"
+                                  >
+                            @foreach (var p in _provinces)
+                            {
+                                <MudSelectItem Value="@p.Name">@p.Name</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+                    <MudItem xs="6">
+                        <MudSelect T="string" Value="Model.District" Label="District" ValueChanged="OnDistrictChanged"
+                                   Disabled="@(string.IsNullOrEmpty(Model.Province))"
+                                   Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense"
+                                  >
+                            @foreach (var d in _districts)
+                            {
+                                <MudSelectItem Value="@d.Name">@d.Name</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+                    <MudItem xs="6">
+                        <MudSelect T="string" Value="Model.Sector" Label="Sector" ValueChanged="OnSectorChanged"
+                                   Disabled="@(string.IsNullOrEmpty(Model.District))"
+                                   Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense"
+                                  >
+                            @foreach (var s in _sectors)
+                            {
+                                <MudSelectItem Value="@s.Name">@s.Name</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+                    <MudItem xs="6">
+                        <MudSelect T="string" Value="Model.Cell" Label="Cell" ValueChanged="OnCellChanged"
+                                   Disabled="@(string.IsNullOrEmpty(Model.Sector))"
+                                   Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense"
+                                  >
+                            @foreach (var c in _cells)
+                            {
+                                <MudSelectItem Value="@c.Name">@c.Name</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+                    <MudItem xs="6">
+                        <MudSelect T="string" @bind-Value="Model.Village" Label="Village"
+                                   Disabled="@(string.IsNullOrEmpty(Model.Cell))"
+                                   Variant="Variant.Outlined" Dense="true" Margin="Margin.Dense"
+                                  >
+                            @foreach (var v in _villages)
+                            {
+                                <MudSelectItem Value="@v.Name">@v.Name</MudSelectItem>
+                            }
+                        </MudSelect>
+                    </MudItem>
+                }
 
                 @* 4. VALUATION *@
                 <MudItem xs="6">
@@ -156,9 +159,44 @@
                                   Margin="Margin.Dense" @bind-Value="Model.Description" Lines="2" AutoGrow MaxLength="250" Counter="250" Immediate="true" />
                 </MudItem>
 
+                @* 5. DOCUMENTS *@
+                @if (!string.IsNullOrEmpty(Model.AssetType))
+                {
+                    <MudItem xs="12">
+                        <MudText Typo="Typo.subtitle2" Style="font-weight: 700;">Required Documents</MudText>
+                        <MudText Typo="Typo.caption">Up to 5 MB each. PDF, JPG or PNG; the asset image must be JPG or PNG.</MudText>
+                    </MudItem>
+                    @foreach (var slot in Slots)
+                    {
+                        <MudItem xs="12" sm="4" @key="slot.Name">
+                            <MudPaper Outlined="true" Elevation="0" Class="pa-3 rounded-lg h-100">
+                                <MudText Typo="Typo.body2" Style="font-weight: 600;" Class="mb-2">@slot.Name *</MudText>
+                                @if (slot.FileName != null)
+                                {
+                                    <div class="d-flex align-center justify-space-between">
+                                        <MudText Typo="Typo.caption" Color="Color.Success" Style="overflow-wrap: anywhere;">@slot.FileName</MudText>
+                                        <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error" Size="Size.Small"
+                                                       aria-label="@($"Remove {slot.Name}")" OnClick="@(() => slot.Clear())" />
+                                    </div>
+                                }
+                                else
+                                {
+                                    <MudFileUpload T="IBrowserFile" OnFilesChanged="@(e => UploadFile(e, slot))"
+                                                   Accept="@(slot.ImageOnly ? ".png,.jpg,.jpeg" : ".pdf,.png,.jpg,.jpeg")">
+                                        <ActivatorContent>
+                                            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                                                       StartIcon="@Icons.Material.Filled.CloudUpload">Upload</MudButton>
+                                        </ActivatorContent>
+                                    </MudFileUpload>
+                                }
+                            </MudPaper>
+                        </MudItem>
+                    }
+                }
+
                 <MudItem xs="12" Class="mt-2">
                     <MudButton Variant="Variant.Filled" Color="Color.Primary" FullWidth="true"
-                               ButtonType="ButtonType.Submit" Style="font-weight: bold; height:40px;">
+                               ButtonType="ButtonType.Submit" Disabled="@_saving" Style="font-weight: bold; height:40px;">
                         Save Collateral
                     </MudButton>
                 </MudItem>
@@ -174,6 +212,25 @@
     [Parameter] public int? PreselectedLoanApplicationId { get; set; }
 
     private CollateralCreateDTO Model { get; set; } = new() { ValuationDate = DateTime.Today };
+
+    private class DocumentSlot
+    {
+        public string Name { get; set; } = "";
+        public bool ImageOnly { get; init; }
+        public string? FileName { get; set; }
+        public byte[]? Content { get; set; }
+        public void Clear() { FileName = null; Content = null; }
+    }
+
+    private bool _saving;
+    private readonly DocumentSlot _ownership = new();
+    private readonly DocumentSlot _image = new() { Name = CollateralRules.AssetImageName, ImageOnly = true };
+    private readonly DocumentSlot _valuation = new() { Name = CollateralRules.ValuationDocumentName };
+
+    private IEnumerable<DocumentSlot> Slots =>
+        CollateralRules.OwnershipDocumentName(Model.AssetType) == null
+            ? new[] { _image, _valuation }
+            : new[] { _ownership, _image, _valuation };
 
     private List<LoanApplication> _loanApplications = new();
     private List<Province>        _provinces         = new();
@@ -199,6 +256,50 @@
         catch (Exception ex)
         {
             Snackbar.Add($"Error loading data: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private void OnAssetTypeChanged(string value)
+    {
+        Model.AssetType = value;
+
+        // A Carte Jaune must not be kept as a Land Title, or the other way round.
+        _ownership.Clear();
+        _ownership.Name = CollateralRules.OwnershipDocumentName(value) ?? "";
+    }
+
+    private async Task UploadFile(InputFileChangeEventArgs e, DocumentSlot slot)
+    {
+        var file = e.File;
+        if (file == null) return;
+
+        if (file.Size > CollateralRules.MaxFileSize)
+        {
+            Snackbar.Add($"{slot.Name} must be 5 MB or smaller.", Severity.Warning);
+            return;
+        }
+
+        try
+        {
+            var name = slot.Name;
+            using var stream = file.OpenReadStream(CollateralRules.MaxFileSize);
+            using var ms = new MemoryStream();
+            await stream.CopyToAsync(ms);
+            if (slot.Name != name) return; // the asset type changed during the upload
+
+            var content = ms.ToArray();
+            var problem = CollateralRules.ValidateFile(content, slot.Name, slot.ImageOnly);
+            if (problem != null)
+            {
+                Snackbar.Add(problem, Severity.Warning);
+                return;
+            }
+            slot.Content = content;
+            slot.FileName = file.Name;
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error reading file: {ex.Message}", Severity.Error);
         }
     }
 
@@ -252,6 +353,17 @@
                 return;
             }
 
+            Model.OwnershipDocument = _ownership.Content;
+            Model.AssetImage = _image.Content;
+            Model.ValuationDocument = _valuation.Content;
+            var problem = CollateralRules.Validate(Model);
+            if (problem != null)
+            {
+                Snackbar.Add(problem, Severity.Warning);
+                return;
+            }
+
+            _saving = true;
             await CollateralService.CreateCollateralAsync(Model);
             Snackbar.Add("Collateral asset registered successfully!", Severity.Success);
             MudDialog.Close(DialogResult.Ok(true));
@@ -259,6 +371,10 @@
         catch (Exception ex)
         {
             Snackbar.Add($"Error saving collateral: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _saving = false;
         }
     }
 

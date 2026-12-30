@@ -161,23 +161,86 @@
             </MudGrid>
         </MudPaper>
 
-        @if (application.Status != LoanStatus.Paid && application.Status != LoanStatus.Approved && verifications.Any(v => !v.IsVerified))
-        {
-            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Class="mb-4 rounded-lg bg-white" Style="border-left: 5px solid var(--mud-palette-warning);">
-                <MudText Typo="Typo.subtitle2" Style="font-weight: bold;" Class="mb-2">Pending Requirements / Missing Documents</MudText>
-                <MudList T="string" Dense="true" Class="pa-0">
-                    @foreach (var v in verifications.Where(v => !v.IsVerified))
+        <MudGrid Spacing="4" Class="mb-4">
+            @* REQUIREMENTS VERIFICATION CHECKLIST *@
+            <MudItem xs="12" md="6">
+                <div class="d-flex align-center mb-3 mt-2">
+                    <MudIcon Icon="@Icons.Material.Filled.FactCheck" Color="Color.Primary" Class="mr-2" />
+                    <MudText Typo="Typo.h6" Color="Color.Primary" Style="font-weight: 600;">Requirements Verification</MudText>
+                </div>
+                <MudPaper Elevation="2" Class="rounded-lg bg-white overflow-hidden h-100" Style="border-top: 4px solid var(--mud-palette-primary);">
+                    @if (verifications.Any())
                     {
-                        bool isDocument = v.Requirement != null;
-                        string title = isDocument ? v.Requirement.RequiredDocument?.DocumentName : v.AdditionalRequirement?.RequirementText;
-                        string type = isDocument ? "Document" : "Requirement";
-                        <MudListItem Icon="@(isDocument ? Icons.Material.Filled.InsertDriveFile : Icons.Material.Filled.Rule)" Style="padding-top: 4px; padding-bottom: 4px;">
-                            <MudText Typo="Typo.body2" Color="Color.Error"><b>@type:</b> @title</MudText>
-                        </MudListItem>
+                        <MudList T="string" Class="pa-0">
+                            @foreach (var v in verifications)
+                            {
+                                bool isDocument = v.Requirement != null;
+                                string title = isDocument ? v.Requirement.RequiredDocument?.DocumentName : v.AdditionalRequirement?.RequirementText;
+                                string subTitle = isDocument ? $"Document ({v.Requirement.RequiredDocument?.DocumentType})" : "Requirement";
+                                var providedDoc = isDocument ? documents.FirstOrDefault(d => string.Equals(d.DocumentName, title, StringComparison.OrdinalIgnoreCase)) : null;
+                                
+                                <MudListItem Class="border-b-1" Style="border-color: #f0f0f0; border-bottom-style: solid; padding-top: 8px; padding-bottom: 8px;">
+                                    <div class="d-flex align-center" style="width: 100%;">
+                                        <MudCheckBox T="bool" Value="@v.IsVerified" ValueChanged="@(async (val) => await ToggleVerification(v, val))" Color="Color.Success" Class="mr-3" />
+                                        <div style="flex-grow: 1;">
+                                            <MudText Typo="Typo.body2" Style="font-weight: 600; font-size: 13px; color: var(--mud-palette-text-primary);">@title</MudText>
+                                            <MudText Typo="Typo.caption" Style="color: var(--mud-palette-text-secondary);">@subTitle</MudText>
+                                            @if (isDocument && providedDoc == null)
+                                            {
+                                                <MudText Typo="Typo.caption" Color="Color.Error" Class="d-block mt-1">Missing Document</MudText>
+                                            }
+                                        </div>
+                                        @if (providedDoc != null)
+                                        {
+                                            <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Primary" OnClick="@(() => ViewDocument(providedDoc))">View</MudButton>
+                                        }
+                                    </div>
+                                </MudListItem>
+                            }
+                        </MudList>
                     }
-                </MudList>
-            </MudAlert>
-        }
+                    else
+                    {
+                        <div class="pa-4 text-center">
+                            <MudText Typo="Typo.body2" Color="Color.Success">No requirements found.</MudText>
+                        </div>
+                    }
+                </MudPaper>
+            </MudItem>
+
+            @* UPLOADED DOCUMENTS *@
+            <MudItem xs="12" md="6">
+                <div class="d-flex align-center mb-3 mt-2">
+                    <MudIcon Icon="@Icons.Material.Filled.Folder" Color="Color.Primary" Class="mr-2" />
+                    <MudText Typo="Typo.h6" Color="Color.Primary" Style="font-weight: 600;">Supporting Documents</MudText>
+                </div>
+                <MudPaper Elevation="2" Class="rounded-lg bg-white overflow-hidden h-100" Style="border-top: 4px solid var(--mud-palette-primary);">
+                    @if (documents.Any())
+                    {
+                        <MudList T="string" Class="pa-0">
+                            @foreach (var doc in documents)
+                            {
+                                <MudListItem Icon="@Icons.Material.Filled.AttachFile" Class="border-b-1" Style="border-color: #f0f0f0; border-bottom-style: solid;">
+                                    <div class="d-flex align-center justify-space-between" style="width: 100%;">
+                                        <MudText Typo="Typo.body2" Style="font-weight: 500; font-size: 13px;">@doc.DocumentName</MudText>
+                                        <div class="d-flex gap-1">
+                                            <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" OnClick="@(() => ViewDocument(doc))">View</MudButton>
+                                            <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" OnClick="@(() => DownloadDocument(doc))">Download</MudButton>
+                                        </div>
+                                    </div>
+                                </MudListItem>
+                            }
+                        </MudList>
+                    }
+                    else
+                    {
+                        <div class="pa-4 text-center">
+                            <MudText Typo="Typo.body2" Color="Color.Primary" Style="opacity: 0.7;">No supporting documents found.</MudText>
+                        </div>
+                    }
+                </MudPaper>
+            </MudItem>
+        </MudGrid>
 
         <MudGrid Spacing="4" Class="mb-4">
             @* GUARANTORS *@
@@ -259,87 +322,6 @@
                     {
                         <div class="pa-4 text-center">
                             <MudText Typo="Typo.body2" Color="Color.Primary" Style="opacity: 0.7;">No collateral registered.</MudText>
-                        </div>
-                    }
-                </MudPaper>
-            </MudItem>
-        </MudGrid>
-
-        <MudGrid Spacing="4" Class="mb-4">
-            @* REQUIREMENTS VERIFICATION CHECKLIST *@
-            <MudItem xs="12" md="6">
-                <div class="d-flex align-center mb-3 mt-2">
-                    <MudIcon Icon="@Icons.Material.Filled.FactCheck" Color="Color.Primary" Class="mr-2" />
-                    <MudText Typo="Typo.h6" Color="Color.Primary" Style="font-weight: 600;">Requirements Verification</MudText>
-                </div>
-                <MudPaper Elevation="2" Class="rounded-lg bg-white overflow-hidden h-100" Style="border-top: 4px solid var(--mud-palette-primary);">
-                    @if (verifications.Any())
-                    {
-                        <MudList T="string" Class="pa-0">
-                            @foreach (var v in verifications)
-                            {
-                                bool isDocument = v.Requirement != null;
-                                string title = isDocument ? v.Requirement.RequiredDocument?.DocumentName : v.AdditionalRequirement?.RequirementText;
-                                string subTitle = isDocument ? $"Document ({v.Requirement.RequiredDocument?.DocumentType})" : "Requirement";
-                                var providedDoc = isDocument ? documents.FirstOrDefault(d => string.Equals(d.DocumentName, title, StringComparison.OrdinalIgnoreCase)) : null;
-                                
-                                <MudListItem Class="border-b-1" Style="border-color: #f0f0f0; border-bottom-style: solid; padding-top: 8px; padding-bottom: 8px;">
-                                    <div class="d-flex align-center" style="width: 100%;">
-                                        <MudCheckBox T="bool" Value="@v.IsVerified" ValueChanged="@(async (val) => await ToggleVerification(v, val))" Color="Color.Success" Class="mr-3" />
-                                        <div style="flex-grow: 1;">
-                                            <MudText Typo="Typo.body2" Style="font-weight: 600; font-size: 13px; color: var(--mud-palette-text-primary);">@title</MudText>
-                                            <MudText Typo="Typo.caption" Style="color: var(--mud-palette-text-secondary);">@subTitle</MudText>
-                                            @if (isDocument && providedDoc == null)
-                                            {
-                                                <MudText Typo="Typo.caption" Color="Color.Error" Class="d-block mt-1">Missing Document</MudText>
-                                            }
-                                        </div>
-                                        @if (providedDoc != null)
-                                        {
-                                            <MudButton Variant="Variant.Outlined" Size="Size.Small" Color="Color.Primary" OnClick="@(() => ViewDocument(providedDoc))">View</MudButton>
-                                        }
-                                    </div>
-                                </MudListItem>
-                            }
-                        </MudList>
-                    }
-                    else
-                    {
-                        <div class="pa-4 text-center">
-                            <MudText Typo="Typo.body2" Color="Color.Success">No requirements found.</MudText>
-                        </div>
-                    }
-                </MudPaper>
-            </MudItem>
-
-            @* UPLOADED DOCUMENTS *@
-            <MudItem xs="12" md="6">
-                <div class="d-flex align-center mb-3 mt-2">
-                    <MudIcon Icon="@Icons.Material.Filled.Folder" Color="Color.Primary" Class="mr-2" />
-                    <MudText Typo="Typo.h6" Color="Color.Primary" Style="font-weight: 600;">Supporting Documents</MudText>
-                </div>
-                <MudPaper Elevation="2" Class="rounded-lg bg-white overflow-hidden h-100" Style="border-top: 4px solid var(--mud-palette-primary);">
-                    @if (documents.Any())
-                    {
-                        <MudList T="string" Class="pa-0">
-                            @foreach (var doc in documents)
-                            {
-                                <MudListItem Icon="@Icons.Material.Filled.AttachFile" Class="border-b-1" Style="border-color: #f0f0f0; border-bottom-style: solid;">
-                                    <div class="d-flex align-center justify-space-between" style="width: 100%;">
-                                        <MudText Typo="Typo.body2" Style="font-weight: 500; font-size: 13px;">@doc.DocumentName</MudText>
-                                        <div class="d-flex gap-1">
-                                            <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" OnClick="@(() => ViewDocument(doc))">View</MudButton>
-                                            <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" OnClick="@(() => DownloadDocument(doc))">Download</MudButton>
-                                        </div>
-                                    </div>
-                                </MudListItem>
-                            }
-                        </MudList>
-                    }
-                    else
-                    {
-                        <div class="pa-4 text-center">
-                            <MudText Typo="Typo.body2" Color="Color.Primary" Style="opacity: 0.7;">No supporting documents found.</MudText>
                         </div>
                     }
                 </MudPaper>
@@ -633,11 +615,18 @@
         string mimeType = GetMimeType(fileData);
         string fileName = doc.DocumentName ?? "document";
         
-        if (!fileName.Contains("."))
+        // Compare the ending: names such as "RAV4 2.0" contain a dot but have no extension.
+        string? extension = mimeType switch
         {
-            if (mimeType == "application/pdf") fileName += ".pdf";
-            else if (mimeType == "image/jpeg") fileName += ".jpg";
-            else if (mimeType == "image/png") fileName += ".png";
+            "application/pdf" => ".pdf",
+            "image/jpeg" => ".jpg",
+            "image/png" => ".png",
+            _ => null
+        };
+        if (extension != null && !fileName.EndsWith(extension, StringComparison.OrdinalIgnoreCase)
+            && !(extension == ".jpg" && fileName.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase)))
+        {
+            fileName += extension;
         }
 
         await JS.InvokeVoidAsync(jsFunction, fileName, streamRef, mimeType);

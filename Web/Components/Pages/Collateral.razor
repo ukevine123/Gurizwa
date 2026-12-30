@@ -46,7 +46,7 @@
             
             <TemplateColumn Title="Location">
                 <CellTemplate>
-                    @($"{context.Item.Province}, {context.Item.District}")
+                    @(string.IsNullOrEmpty(context.Item.Province) ? "-" : $"{context.Item.Province}, {context.Item.District}")
                 </CellTemplate>
             </TemplateColumn>
 

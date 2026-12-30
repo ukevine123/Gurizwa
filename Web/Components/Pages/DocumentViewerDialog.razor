@@ -11,7 +11,7 @@
         }
         else if (MimeType == "application/pdf")
         {
-            <iframe src="@Url" style="width: 100%; height: 75vh;" frameborder="0"></iframe>
+            <iframe @ref="_pdfFrame" style="width: 100%; height: 75vh;" frameborder="0"></iframe>
         }
         else
         {
@@ -38,6 +38,15 @@
     [Parameter] public string MimeType { get; set; }
     [Parameter] public string FileName { get; set; }
 
+    private ElementReference _pdfFrame;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Browsers show a blank frame for data URLs over about 2 MB, so PDFs are loaded as blobs.
+        if (firstRender && MimeType == "application/pdf")
+            await JS.InvokeVoidAsync("showPdfInFrame", _pdfFrame, Url);
+    }
+
     private void Close()
     {
         MudDialog.Close(DialogResult.Ok(true));
@@ -46,14 +55,6 @@
     private async Task DownloadFile()
     {
         var downloadName = FileName ?? "download";
-        var script = $@"
-            var a = document.createElement('a');
-            a.href = '{Url}';
-            a.download = '{downloadName}';
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-        ";
-        await JS.InvokeVoidAsync("eval", script);
+        await JS.InvokeVoidAsync("downloadUrl", Url, downloadName);
     }
 }

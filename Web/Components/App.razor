@@ -59,6 +59,22 @@
     setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
+        window.showPdfInFrame = async (frame, url) => {
+            const data = await (await fetch(url)).arrayBuffer();
+            const blobUrl = URL.createObjectURL(new Blob([data], { type: 'application/pdf' }));
+            frame.src = blobUrl;
+            setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+        };
+
+        window.downloadUrl = (url, fileName) => {
+            const anchorElement = document.createElement('a');
+            anchorElement.href = url;
+            anchorElement.download = fileName;
+            document.body.appendChild(anchorElement);
+            anchorElement.click();
+            anchorElement.remove();
+        };
+
         window.triggerFileDownload = async (fileName, contentStreamReference) => {
             const arrayBuffer = await contentStreamReference.arrayBuffer();
             const blob = new Blob([arrayBuffer]);
