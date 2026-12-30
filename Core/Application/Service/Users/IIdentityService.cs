@@ -6,12 +6,27 @@ namespace Application.Services.Users
 {
     public class IdentityService : IIdentityService
     {
-        private readonly IIdentity _identity;
+        private const string SuperAdminEmail = "guriza291@gmail.com";
 
-        public IdentityService(IIdentity identity)
+        private readonly IIdentity _identity;
+        private readonly IUserContext _userContext;
+
+        public IdentityService(IIdentity identity, IUserContext userContext)
         {
             _identity = identity;
+            _userContext = userContext;
         }
+
+        // Super admin: everyone. Managers: themselves and their staff. Agents: no one.
+        private async Task<bool> CanManageAsync(int userId)
+        {
+            if (!_userContext.IsAuthenticated || _userContext.Id is not int currentId)
+                return false;
+            if (string.Equals(_userContext.Email, SuperAdminEmail, StringComparison.OrdinalIgnoreCase))
+                return true;
+            return !_userContext.IsSubUser && await _identity.IsManagedByAsync(userId, currentId);
+        }
+
         public async Task<bool> LoginAsync(LoginDTO dto)
          { 
             return await _identity.LoginAsync(dto);
@@ -89,10 +104,15 @@ namespace Application.Services.Users
         }
         public async Task<UserDetailDTO> GetUserById(int id)
         {
+            // Same result as a missing user, so IDs can't be probed.
+            if (_userContext.Id != id && !await CanManageAsync(id))
+                return null!;
             return await _identity.GetUserById(id);
         }
         public async Task UpdateUser(int id, UserDetailDTO dto)
         {
+            if (!await CanManageAsync(id))
+                throw new InvalidOperationException("You do not have permission to edit this user.");
             await _identity.UpdateUser(id, dto);
         }
 

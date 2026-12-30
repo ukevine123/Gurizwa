@@ -549,6 +549,14 @@ namespace Infrastructure.Identity
             }
         }
 
+        public async Task<bool> IsManagedByAsync(int userId, int managerId)
+        {
+            // Staff share the manager's Person record; agents have their own but point to the manager.
+            return await _userManager.Users.AnyAsync(u => u.Id == userId &&
+                (u.ParentUserId == managerId ||
+                 _userManager.Users.Any(m => m.Id == managerId && m.ParentUserId == null && m.PersonId == u.PersonId)));
+        }
+
         public async Task UpdateUser(int id, UserDetailDTO dto)
         {
             try

@@ -10,6 +10,8 @@ namespace Application.Interfaces
          Task<List<UserDetailDTO>> GetAllUsers();
             Task<UserDetailDTO> GetUserById(int id);
             Task UpdateUser(int id, UserDetailDTO dto);
+            /// <summary>True if the user is the manager themselves or one of their staff.</summary>
+            Task<bool> IsManagedByAsync(int userId, int managerId);
             Task<bool> LoginAsync(LoginDTO dto);
             Task LogoutAsync();
             Task ApproveUserAsync(int userId);
