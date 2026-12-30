@@ -382,7 +382,9 @@ namespace Infrastructure.Identity
 
         public async Task<List<UserDetailDTO>> GetSubUsers(int parentPersonId)
         {
+            // No tracking, so reloading the list always shows the current status.
             var users = await _userManager.Users
+                .AsNoTracking()
                 .Where(u => u.PersonId == parentPersonId)
                 .OrderBy(u => u.LastName)
                 .ThenBy(u => u.FirstName)
@@ -404,6 +406,7 @@ namespace Infrastructure.Identity
                     PhoneNumber = u.PhoneNumber,
                     EmailConfirmed = u.EmailConfirmed,
                     IsApproved = u.IsApproved,
+                    IsActive = u.EmailConfirmed,
                     Role = rolesString,
                     CreatedAt = u.CreatedAt,
                     UpdatedAt = u.UpdatedAt,
@@ -885,11 +888,16 @@ namespace Infrastructure.Identity
 
                 user.EmailConfirmed = isActive;
                 user.UpdatedAt      = DateTime.UtcNow;
-                await _userManager.UpdateAsync(user);
 
-                // Invalidate existing sessions as well as future logins.
-                if (!isActive)
-                    await _userManager.UpdateSecurityStampAsync(user);
+                // A new security stamp invalidates existing sessions; it also saves the changes above.
+                var result = isActive
+                    ? await _userManager.UpdateAsync(user)
+                    : await _userManager.UpdateSecurityStampAsync(user);
+                if (!result.Succeeded)
+                {
+                    var errors = string.Join("; ", result.Errors.Select(e => e.Description));
+                    throw new InvalidOperationException($"Failed to change agent status: {errors}");
+                }
 
                 Console.WriteLine($"[SetSubUserStatus] Agent {subUserId} set to active={isActive}");
             }

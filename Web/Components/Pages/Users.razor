@@ -10,6 +10,7 @@
 @inject IServiceScopeFactory ScopeFactory
 @inject NavigationManager NavigationManager
 @inject IDialogService DialogService
+@inject ISnackbar Snackbar
 
 <PageTitle>Users</PageTitle>
 
@@ -143,6 +144,15 @@ else
                             <MudText Typo="Typo.body2">@(string.IsNullOrEmpty(context.PhoneNumber) ? "-" : context.PhoneNumber)</MudText>
                         </MudTd>
                         <MudTd DataLabel="Status">
+                            @if (!context.IsActive)
+                            {
+                                <MudChip T="string" Size="Size.Small"
+                                         Variant="Variant.Outlined"
+                                         Color="Color.Error"
+                                         Icon="@Icons.Material.Filled.Block">
+                                    Inactive
+                                </MudChip>
+                            }
                             <MudChip T="string" Size="Size.Small" 
                                      Variant="Variant.Outlined"
                                      Color="@(context.IsApproved ? Color.Success : Color.Warning)"
@@ -175,6 +185,16 @@ else
                                                    OnClick="@(() => OpenEditDialog(context.Id))"
                                                    Title="Edit User" />
                                 </AuthorizeView>
+                                @if (IsMyAgent(context))
+                                {
+                                    <MudIconButton Icon="@(context.IsActive ? Icons.Material.Filled.PersonOff : Icons.Material.Filled.PersonAdd)"
+                                                   Color="@(context.IsActive ? Color.Error : Color.Success)"
+                                                   Size="Size.Small"
+                                                   Disabled="@_isChangingStatus"
+                                                   OnClick="@(() => ToggleAgentStatus(context))"
+                                                   title="@(context.IsActive ? "Deactivate Agent" : "Reactivate Agent")"
+                                                   aria-label="@(context.IsActive ? "Deactivate Agent" : "Reactivate Agent")" />
+                                }
                                 @if (IsDeveloper)
                                 {
                                     <MudIconButton Icon="@Icons.Material.Filled.LockReset" 
@@ -210,6 +230,7 @@ else
     private string _filterName = "";
     private string _filterEmail = "";
     private string _selectedRole = "All";
+    private bool _isChangingStatus = false;
 
     private IServiceScope _componentScope;
     private IIdentityService IdentityService;
@@ -276,6 +297,45 @@ else
         catch (Exception ex)
         {
             errorMessage = $"Error approving user: {ex.Message}";
+        }
+    }
+
+    private bool IsMyAgent(UserDetailDTO user) =>
+        user.ParentUserId.HasValue && user.ParentUserId == UserContext.Id;
+
+    private async Task ToggleAgentStatus(UserDetailDTO agent)
+    {
+        if (UserContext.Id is not int managerId)
+            return;
+
+        var activate = !agent.IsActive;
+        if (!activate)
+        {
+            var confirmed = await DialogService.ShowMessageBox(
+                null,
+                $"Deactivate {agent.FullName}? They will no longer be able to log in. Their records are kept, and you can reactivate them at any time.",
+                yesText: "Deactivate", cancelText: "Cancel");
+            if (confirmed != true)
+                return;
+        }
+
+        _isChangingStatus = true;
+        try
+        {
+            // A fresh scope avoids saving over changes made since this page was opened.
+            using var scope = ScopeFactory.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<IIdentityService>()
+                .SetSubUserStatusAsync(agent.Id, activate, managerId);
+            Snackbar.Add($"{agent.FullName} was {(activate ? "reactivated" : "deactivated")}.", Severity.Success);
+            await LoadUsers();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Could not change the agent's status: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _isChangingStatus = false;
         }
     }
 
